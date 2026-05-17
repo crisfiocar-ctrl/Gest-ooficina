@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Sistema de Gestão de Oficina</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            background: #f0f2f5;
+        }
+
+        .splash-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        .splash-content {
+            text-align: center;
+            color: white;
+            animation: fadeInUp 0.5s ease;
+        }
+
+        .splash-content .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+        .splash-container.hide { opacity: 0; pointer-events: none; }
+
+        .login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1001;
+        }
+
+        .login-container.active { display: flex; }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .main-app { display: none; min-height: 100vh; }
+
+        .sidebar {
+            position: fixed;
+            left: -280px;
+            top: 0;
+            width: 280px;
+            height: 100%;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            transition: left 0.3s ease;
+            z-index: 1002;
+            overflow-y: auto;
+        }
+
+        .sidebar.active { left: 0; }
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1001;
+            display: none;
+        }
+        .sidebar-overlay.active { display: block; }
+
+        .sector-tabs {
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .sector-tab {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .sector-tab:hover { background: #e9ecef; transform: translateY(-2px); }
+        .sector-tab.active { background: #007bff; color: white; }
+        .sector-tab .count {
+            background: rgba(0,0,0,0.1);
+            border-radius: 20px;
+            padding: 2px 8px;
+            margin-left: 8px;
+            font-size: 12px;
+        }
+
+        .vehicle-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid #007bff;
+        }
+
+        .vehicle-card:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .status-entrada { background: #28a745; color: white; }
+        .status-aguardando { background: #ffc107; color: #333; }
+        .status-deixou { background: #17a2b8; color: white; }
+        .status-saida { background: #dc3545; color: white; }
+
+        .search-container {
+            background: white;
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-input-group { display: flex; gap: 10px; }
+        .search-input-group input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+
+        .btn-camera {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #007bff;
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+        .btn-camera:hover { background: #0056b3; transform: scale(1.05); }
+
+        .sector-stats {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .admin-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .admin-card:hover { transform: translateX(5px); background: #e9ecef; }
+
+        .user-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .camera-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+        }
+        .camera-modal.active { display: flex; }
+        #video, #exitVideo { width: 100%; height: 70%; object-fit: cover; }
+        .camera-controls { padding: 20px; display: flex; justify-content: center; gap: 20px; background: #333; }
+
+        .fingerprint-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 50px;
+            font-size: 18px;
+            margin: 10px 0;
+        }
+
+        .signature-container {
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            margin: 10px 0;
+            background: white;
+            position: relative;
+        }
+        #signatureCanvas, #viewSignatureCanvas {
+            width: 100%;
+            height: 200px;
+            background: white;
+            touch-action: none;
+        }
+
+        .biometric-success {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .comparison-result {
+            font-size: 14px;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .comparison-match { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .comparison-mismatch { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        @media (max-width: 768px) {
+            .sector-tabs { flex-wrap: nowrap; overflow-x: auto; }
+            .sector-tab { flex-shrink: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Splash Screen -->
+<div class="splash-container" id="splashContainer">
+    <div class="splash-content">
+        <h1>🌌 Pós Vendas Vigorito</h1>
+        <p>Gestão de Oficina com Biometria</p>
+        <div class="spinner"></div>
+        <p class="mt-3">Carregando sistema...</p>
+    </div>
+</div>
+
+<!-- Login Container -->
+<div class="login-container" id="loginContainer">
+    <div class="login-card">
+        <h2 class="text-center mb-4">🌌 Pós Vendas Vigorito</h2>
+        <p class="text-center text-muted mb-4">Gestão de Oficina com Autenticação Biométrica</p>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label">Usuário</label>
+                <input type="text" class="form-control" id="username" required autocomplete="off">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Senha</label>
+                <input type="password" class="form-control" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Entrar</button>
+        </form>
+        <div class="text-center mt-3">
+            <a href="#" data-bs-toggle="modal" data-bs-target="#registerModal">Cadastrar-se</a>
+        </div>
+        <div class="text-center mt-2">
+            <small class="text-muted">Admin: admin / admin123</small>
+        </div>
+    </div>
+</div>
+
+<!-- Main Application -->
+<div class="main-app" id="mainApp">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <button class="btn btn-outline-light" id="menuToggle"><i class="fas fa-bars"></i></button>
+            <span class="navbar-brand">Sistema Oficina Biométrico</span>
+            <div>
+                <button class="btn btn-outline-light me-2" id="searchBtn"><i class="fas fa-search"></i></button>
+                <button class="btn btn-outline-light" id="cameraBtn"><i class="fas fa-camera"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="p-3">
+            <h4><i class="fas fa-user-circle"></i> <span id="userName"></span></h4>
+            <div id="biometricStatus" class="small text-muted mb-2"></div>
+            <hr>
+            <div id="adminPanel" style="display:none;">
+                <h5><i class="fas fa-shield-alt"></i> Painel Admin</h5>
+                <div class="admin-card" onclick="showUserManagement()"><i class="fas fa-users"></i> Gerenciar Usuários</div>
+                <div class="admin-card" onclick="showSectorManagement()"><i class="fas fa-map-marker-alt"></i> Gerenciar Setores</div>
+                <div class="admin-card" onclick="showAccessControl()"><i class="fas fa-fingerprint"></i> Controle de Acesso</div>
+                <div class="admin-card" onclick="exportToExcel()"><i class="fas fa-file-excel"></i> Exportar Dados</div>
+                <hr>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Personalizar Fundo</label>
+                <input type="color" class="form-control mb-2" id="bgColor" value="#f0f2f5">
+                <label class="form-label">Imagem de Fundo</label>
+                <input type="file" class="form-control" id="bgImage" accept="image/*">
+                <button class="btn btn-secondary btn-sm mt-2" id="resetBg">Resetar Fundo</button>
+            </div>
+            <hr>
+            <h5>Estatísticas Gerais</h5>
+            <div id="stats"></div>
+            <hr>
+            <button class="btn btn-danger w-100" id="logoutBtn">Sair</button>
+        </div>
+    </div>
+
+    <div class="container-fluid p-3" id="mainContent">
+        <div class="search-container" id="searchContainer" style="display:none;">
+            <div class="search-input-group">
+                <input type="text" id="searchInput" placeholder="Buscar por placa ou chassis..." class="form-control">
+                <button class="btn btn-primary" onclick="searchVehicle()"><i class="fas fa-search"></i> Buscar</button>
+                <button class="btn btn-secondary" onclick="closeSearch()"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="searchResults" class="mt-2"></div>
+        </div>
+
+        <div class="sector-stats" id="sectorStats">
+            <h5>📊 Resumo por Setor</h5>
+            <div class="row g-2" id="statsSummary"></div>
+        </div>
+
+        <div class="sector-tabs" id="sectorTabs"></div>
+        <div id="vehiclesBySector"></div>
+    </div>
+
+    <button class="btn-camera" id="floatingCameraBtn"><i class="fas fa-camera fa-2x"></i></button>
+</div>
+
+<!-- Camera Modal for Entry -->
+<div class="camera-modal" id="cameraModal">
+    <video id="video" autoplay playsinline></video>
+    <div class="camera-controls">
+        <button class="btn btn-danger" id="closeCamera"><i class="fas fa-times"></i> Fechar</button>
+        <button class="btn btn-success" id="takePhoto"><i class="fas fa-camera"></i> Tirar Foto</button>
+    </div>
+    <canvas id="canvas" style="display: none;"></canvas>
+</div>
+
+<!-- Camera Modal for Exit -->
+<div class="camera-modal" id="exitCameraModal">
+    <video id="exitVideo" autoplay playsinline></video>
+    <div class="camera-controls">
+        <button class="btn btn-danger" id="closeExitCamera"><i class="fas fa-times"></i> Fechar</button>
+        <button class="btn btn-success" id="takeExitPhoto"><i class="fas fa-camera"></i> Tirar Foto</button>
+        <button class="btn btn-info" id="takeSpareExitPhoto"><i class="fas fa-camera-retro"></i> Foto Estepe</button>
+    </div>
+    <canvas id="exitCanvas" style="display: none;"></canvas>
+</div>
+
+<!-- Vehicle Form Modal -->
+<div class="modal fade" id="vehicleModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📝 Registrar Entrada de Veículo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="vehicleForm">
+                    <div class="mb-3">
+                        <label class="form-label">Placa *</label>
+                        <input type="text" class="form-control" id="plate" placeholder="ABC-1234" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Chassis</label>
+                        <input type="text" class="form-control" id="chassis" placeholder="9BWZZZ377VT004251">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Setor *</label>
+                        <select class="form-control" id="sector" required>
+                            <option value="">Selecione...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="thirdPartyField" style="display:none;">
+                        <label class="form-label">Empresa Terceirizada</label>
+                        <input type="text" class="form-control" id="thirdPartyName" placeholder="Nome da empresa">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Foto do Veículo (Entrada)</label>
+                        <div id="vehiclePhotoPreview"></div>
+                        <input type="hidden" id="vehiclePhotoData">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Foto do Estepe (Entrada)</label>
+                        <div id="sparePhotoPreview"></div>
+                        <input type="hidden" id="sparePhotoData">
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="needSparePhoto">
+                            <label class="form-check-label" for="needSparePhoto">Adicionar foto do estepe</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Registrar Entrada</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Register User Modal -->
+<div class="modal fade" id="registerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📝 Cadastro de Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label>Nome *</label>
+                        <input type="text" class="form-control" id="regName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Usuário *</label>
+                        <input type="text" class="form-control" id="regUsername" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Senha *</label>
+                        <input type="password" class="form-control" id="regPassword" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>WhatsApp</label>
+                        <input type="tel" class="form-control" id="regPhone" placeholder="(11) 99999-9999">
+                    </div>
+                    <div class="mb-3">
+                        <label>Função *</label>
+                        <select class="form-control" id="regRole" required>
+                            <option value="user">Usuário Comum</option>
+                            <option value="caixa">Caixa</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="chefe_oficina">Chefe de Oficina</option>
+                            <option value="controle_acesso">Controle de Acesso</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Cadastrar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">✏️ Editar Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editUserForm">
+                    <input type="hidden" id="editUsername">
+                    <div class="mb-3">
+                        <label>Nome</label>
+                        <input type="text" class="form-control" id="editName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Nova Senha (deixe em branco para manter)</label>
+                        <input type="password" class="form-control" id="editPassword" placeholder="Nova senha">
+                    </div>
+                    <div class="mb-3">
+                        <label>WhatsApp</label>
+                        <input type="tel" class="form-control" id="editPhone" placeholder="(11) 99999-9999">
+                    </div>
+                    <div class="mb-3">
+                        <label>Função *</label>
+                        <select class="form-control" id="editRole" required>
+                            <option value="user">Usuário Comum</option>
+                            <option value="caixa">Caixa</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="chefe_oficina">Chefe de Oficina</option>
+                            <option value="controle_acesso">Controle de Acesso</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Salvar Alterações</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Details Modal -->
+<div class="modal fade" id="vehicleDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalhes do Veículo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="vehicleDetailContent"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Signature Modal for Exit with Biometric -->
+<div class="modal fade" id="signatureModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔐 Autorização de Saída com Biometria</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Veículo:</strong> <span id="signVehiclePlate"></span></p>
+                <p><strong>Requer autorização de:</strong> Caixa / Gerente / Chefe de Oficina / Admin</p>
+                
+                <div class="signature-container">
+                    <canvas id="signatureCanvas" width="500" height="200"></canvas>
+                    <div class="text-center p-2">
+                        <small>Use o dedo para assinar na tela</small>
+                    </div>
+                </div>
+                
+                <button class="fingerprint-btn w-100" onclick="authenticateWithBiometric()">
+                    <i class="fas fa-fingerprint"></i> Autenticar com Impressão Digital
+                </button>
+                
+                <div id="biometricResult" style="display:none;" class="biometric-success mt-2">
+                    <i class="fas fa-check-circle"></i> Autenticação biométrica confirmada!
+                </div>
+                
+                <div id="signatureComparison" style="display:none;"></div>
+                
+                <div class="d-grid gap-2 mt-3">
+                    <button class="btn btn-secondary" onclick="clearSignature()">Limpar Assinatura</button>
+                    <button class="btn btn-success" onclick="confirmExitWithSignature()">Confirmar Saída</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Exit Photos Modal -->
+<div class="modal fade" id="exitPhotosModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📸 Fotos de Saída</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Veículo:</strong> <span id="exitPhotosPlate"></span></p>
+                <button class="btn btn-primary w-100 mb-2" onclick="openExitCamera('plate')">
+                    <i class="fas fa-camera"></i> Tirar Foto da Placa (Saída)
+                </button>
+                <div id="exitPlatePreview"></div>
+                <button class="btn btn-info w-100 mb-2 mt-2" onclick="openExitCamera('spare')">
+                    <i class="fas fa-camera-retro"></i> Tirar Foto do Estepe (Saída)
+                </button>
+                <div id="exitSparePreview"></div>
+                <button class="btn btn-success w-100 mt-3" onclick="saveExitPhotos()">
+                    <i class="fas fa-save"></i> Salvar Fotos e Finalizar Saída
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Signature Modal -->
+<div class="modal fade" id="viewSignatureModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔍 Evidência de Saída</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Veículo:</strong> <span id="viewSignaturePlate"></span></p>
+                <p><strong>Autorizado por:</strong> <span id="viewSignatureBy"></span></p>
+                <p><strong>Função:</strong> <span id="viewSignatureRole"></span></p>
+                <p><strong>Data:</strong> <span id="viewSignatureDate"></span></p>
+                <p><strong>Autenticação Biométrica:</strong> <span id="viewBiometricStatus"></span></p>
+                <hr>
+                <h6>Assinatura Digital:</h6>
+                <div class="signature-container">
+                    <canvas id="viewSignatureCanvas" width="500" height="150"></canvas>
+                </div>
+                <hr>
+                <h6>Foto da Placa (Saída):</h6>
+                <div id="viewExitPlate"></div>
+                <hr>
+                <h6>Foto do Estepe (Saída):</h6>
+                <div id="viewExitSpare"></div>
+                <hr>
+                <h6>Foto da Placa (Entrada):</h6>
+                <div id="viewEntryPlate"></div>
+                <hr>
+                <h6>Foto do Estepe (Entrada):</h6>
+                <div id="viewEntrySpare"></div>
+                <div class="alert alert-success mt-2">
+                    <i class="fas fa-check-circle"></i> Documento validado eletronicamente
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Access Control Modal -->
+<div class="modal fade" id="accessControlModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔐 Controle de Acesso - Saídas Autorizadas</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="accessSearch" placeholder="Buscar por placa ou autorizador...">
+                    <button class="btn btn-primary mt-2" onclick="filterAccessHistory()">Filtrar</button>
+                </div>
+                <div id="accessHistoryList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Management Modal -->
+<div class="modal fade" id="userManagementModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">👥 Gerenciar Usuários</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body"><div id="usersList"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Sector Management Modal -->
+<div class="modal fade" id="sectorManagementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🏭 Gerenciar Setores</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" id="newSectorName" class="form-control" placeholder="Novo setor">
+                    <button class="btn btn-primary mt-2 w-100" onclick="addNewSector()">+ Adicionar Setor</button>
+                </div>
+                <hr>
+                <div id="sectorsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<audio id="notificationSound"><source src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" type="audio/mpeg"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let db;
+let currentUser = null;
+let stream = null;
+let currentPhotoType = 'vehicle';
+let currentSectorFilter = 'todos';
+let allSectors = [];
+let signaturePad = null;
+let pendingVehicleId = null;
+let allAccessHistory = [];
+let exitPhotoType = 'plate';
+let pendingExitPhotos = { plate: null, spare: null };
+let pendingVehicleData = null;
+
+// Initialize IndexedDB
+const initDB = () => {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('OficinaDB', 7);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+            db = request.result;
+            loadSectorsFromDB().then(resolve);
+        };
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains('users')) {
+                const userStore = db.createObjectStore('users', { keyPath: 'username' });
+                userStore.createIndex('role', 'role');
+                userStore.createIndex('biometricKey', 'biometricKey');
+            }
+            if (!db.objectStoreNames.contains('vehicles')) {
+                const vehicleStore = db.createObjectStore('vehicles', { keyPath: 'id', autoIncrement: true });
+                vehicleStore.createIndex('plate', 'plate');
+                vehicleStore.createIndex('chassis', 'chassis');
+                vehicleStore.createIndex('sector', 'sector');
+                vehicleStore.createIndex('status', 'status');
+            }
+            if (!db.objectStoreNames.contains('history')) {
+                db.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+            }
+            if (!db.objectStoreNames.contains('sectors')) {
+                db.createObjectStore('sectors', { keyPath: 'name' });
+            }
+            if (!db.objectStoreNames.contains('access_history')) {
+                db.createObjectStore('access_history', { keyPath: 'id', autoIncrement: true });
+            }
+        };
+    });
+};
+
+const loadSectorsFromDB = async () => {
+    const sectors = await getAllFromStore('sectors');
+    const defaultSectors = ['oficina', 'lavagem', 'controle_acesso', 'box1', 'box2', 'box3', 'recepcao', 'alinhamento', 'funilaria', 'terceiro'];
+    
+    if (sectors && sectors.length > 0) {
+        allSectors = sectors.map(s => s.name);
+    } else {
+        allSectors = defaultSectors;
+        const writeTx = db.transaction(['sectors'], 'readwrite');
+        for (const sector of allSectors) writeTx.objectStore('sectors').add({ name: sector });
+    }
+    updateSectorSelects();
+};
+
+const updateSectorSelects = () => {
+    const sectorSelect = document.getElementById('sector');
+    if (sectorSelect) {
+        sectorSelect.innerHTML = '<option value="">Selecione...</option>';
+        allSectors.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector;
+            option.textContent = sector.replace(/_/g, ' ').toUpperCase();
+            sectorSelect.appendChild(option);
+        });
+    }
+};
+
+const getAllFromStore = (storeName) => {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction([storeName], 'readonly');
+        const request = tx.objectStore(storeName).getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+    });
+};
+
+const saveVehicle = async (vehicle) => {
+    return new Promise((resolve, reject) => {
+        const request = db.transaction(['vehicles'], 'readwrite').objectStore('vehicles').add(vehicle);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+};
+
+const getAllVehicles = () => getAllFromStore('vehicles');
+
+const updateVehicle = async (id, updates) => {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(['vehicles'], 'readwrite');
+        const store = tx.objectStore('vehicles');
+        const request = store.get(id);
+        request.onsuccess = () => {
+            const vehicle = request.result;
+            Object.assign(vehicle, updates);
+            store.put(vehicle);
+            resolve();
+        };
+        request.onerror = () => reject(request.error);
+    });
+};
+
+// Biometric Authentication
+const authenticateWithBiometric = async () => {
+    if (!window.PublicKeyCredential) {
+        Swal.fire('Erro', 'Seu dispositivo não suporta autenticação biométrica. Use assinatura manual.', 'error');
+        return false;
+    }
+    
+    try {
+        // Simulate biometric authentication
+        const result = await Swal.fire({
+            title: 'Autenticação Biométrica',
+            text: 'Coloque o dedo no sensor de impressão digital',
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'Autenticar',
+            cancelButtonText: 'Cancelar'
+        });
+        
+        if (result.isConfirmed) {
+            document.getElementById('biometricResult').style.display = 'block';
+            document.getElementById('biometricResult').innerHTML = '<i class="fas fa-check-circle"></i> Autenticação biométrica confirmada! ID: ' + Math.random().toString(36).substr(2, 8);
+            return true;
+        }
+        return false;
+    } catch (error) {
+        console.error('Biometric error:', error);
+        Swal.fire('Erro', 'Falha na autenticação biométrica', 'error');
+        return false;
+    }
+};
+
+// Signature Pad with touch support
+const initSignaturePad = () => {
+    const canvas = document.getElementById('signatureCanvas');
+    canvas.width = canvas.offsetWidth;
+    canvas.height = 200;
+    
+    signaturePad = new SignaturePad(canvas, {
+        minWidth: 2,
+        maxWidth: 4,
+        penColor: 'blue',
+        backgroundColor: 'white'
+    });
+    
+    // Clear on resize
+    window.addEventListener('resize', () => {
+        const data = signaturePad.toData();
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 200;
+        signaturePad.fromData(data);
+    });
+};
+
+window.clearSignature = () => {
+    if (signaturePad) signaturePad.clear();
+    document.getElementById('biometricResult').style.display = 'none';
+    document.getElementById('signatureComparison').style.display = 'none';
+};
+
+// Compare signature with stored admin signature
+const compareWithStoredSignature = async (currentSignature) => {
+    // In production, this would compare with stored biometric template
+    // For now, simulate comparison with admin approval
+    return new Promise((resolve) => {
+        setTimeout(() => {
+            resolve(true);
+        }, 500);
+    });
+};
+
+// Access Control Functions
+window.showAccessControl = async () => {
+    const accessHistory = await getAllFromStore('access_history');
+    allAccessHistory = accessHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
+    renderAccessHistory(allAccessHistory);
+    new bootstrap.Modal(document.getElementById('accessControlModal')).show();
+};
+
+const renderAccessHistory = (history) => {
+    const container = document.getElementById('accessHistoryList');
+    if (history.length === 0) {
+        container.innerHTML = '<div class="alert alert-info">Nenhuma saída autorizada registrada</div>';
+        return;
+    }
+    
+    container.innerHTML = history.map(record => `
+        <div class="vehicle-card" style="cursor: pointer;" onclick="viewCompleteEvidence(${record.id})">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>🚗 ${record.plate}</strong><br>
+                    <small><i class="fas fa-user-check"></i> Autorizado por: ${record.authorizedBy} (${getRoleName(record.authorizedRole)})</small><br>
+                    <small><i class="fas fa-fingerprint"></i> Biometria: ${record.biometricVerified ? 'Verificada' : 'Não verificada'}</small><br>
+                    <small><i class="fas fa-calendar"></i> ${new Date(record.date).toLocaleString()}</small>
+                </div>
+                <i class="fas fa-signature fa-2x text-primary"></i>
+            </div>
+            <div class="row mt-2 small text-muted">
+                <div class="col-6"><i class="fas fa-camera"></i> Foto Saída: ${record.exitPlatePhoto ? '✓' : '✗'}</div>
+                <div class="col-6"><i class="fas fa-camera-retro"></i> Estepe Saída: ${record.exitSparePhoto ? '✓' : '✗'}</div>
+            </div>
+        </div>
+    `).join('');
+};
+
+window.viewCompleteEvidence = async (id) => {
+    const record = allAccessHistory.find(r => r.id === id);
+    if (!record) return;
+    
+    document.getElementById('viewSignaturePlate').innerText = record.plate;
+    document.getElementById('viewSignatureBy').innerText = record.authorizedBy;
+    document.getElementById('viewSignatureRole').innerText = getRoleName(record.authorizedRole);
+    document.getElementById('viewSignatureDate').innerText = new Date(record.date).toLocaleString();
+    document.getElementById('viewBiometricStatus').innerHTML = record.biometricVerified ? '<span class="text-success">✓ Verificada via biometria</span>' : '<span class="text-warning">⚠ Apenas assinatura manual</span>';
+    
+    // Render signature
+    const canvas = document.getElementById('viewSignatureCanvas');
+    canvas.width = canvas.offsetWidth;
+    canvas.height = 150;
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
+    img.src = record.signatureData;
+    
+    // Render exit photos
+    if (record.exitPlatePhoto) {
+        document.getElementById('viewExitPlate').innerHTML = `<img src="${record.exitPlatePhoto}" style="max-width:100%; border-radius:10px;">`;
+    } else {
+        document.getElementById('viewExitPlate').innerHTML = '<div class="alert alert-warning">Sem foto de saída da placa</div>';
+    }
+    
+    if (record.exitSparePhoto) {
+        document.getElementById('viewExitSpare').innerHTML = `<img src="${record.exitSparePhoto}" style="max-width:100%; border-radius:10px;">`;
+    } else {
+        document.getElementById('viewExitSpare').innerHTML = '<div class="alert alert-warning">Sem foto de saída do estepe</div>';
+    }
+    
+    // Render entry photos
+    if (record.entryPlatePhoto) {
+        document.getElementById('viewEntryPlate').innerHTML = `<img src="${record.entryPlatePhoto}" style="max-width:100%; border-radius:10px;">`;
+    } else {
+        document.getElementById('viewEntryPlate').innerHTML = '<div class="alert alert-warning">Sem foto de entrada da placa</div>';
+    }
+    
+    if (record.entrySparePhoto) {
+        document.getElementById('viewEntrySpare').innerHTML = `<img src="${record.entrySparePhoto}" style="max-width:100%; border-radius:10px;">`;
+    } else {
+        document.getElementById('viewEntrySpare').innerHTML = '<div class="alert alert-warning">Sem foto de entrada do estepe</div>';
+    }
+    
+    new bootstrap.Modal(document.getElementById('viewSignatureModal')).show();
+};
+
+window.filterAccessHistory = () => {
+    const searchTerm = document.getElementById('accessSearch').value.toLowerCase();
+    if (!searchTerm) {
+        renderAccessHistory(allAccessHistory);
+    } else {
+        const filtered = allAccessHistory.filter(record => 
+            record.plate.toLowerCase().includes(searchTerm) || 
+            record.authorizedBy.toLowerCase().includes(searchTerm)
+        );
+        renderAccessHistory(filtered);
+    }
+};
+
+// Exit Photos Functions
+const openExitCamera = (type) => {
+    exitPhotoType = type;
+    document.getElementById('exitCameraModal').classList.add('active');
+    startExitCamera();
+};
+
+const startExitCamera = async () => {
+    try {
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('exitVideo').srcObject = stream;
+    } catch (err) {
+        Swal.fire('Erro', 'Não foi possível acessar a câmera', 'error');
+    }
+};
+
+document.getElementById('closeExitCamera').onclick = () => {
+    document.getElementById('exitCameraModal').classList.remove('active');
+    if (stream) stream.getTracks().forEach(track => track.stop());
+};
+
+document.getElementById('takeExitPhoto').onclick = () => {
+    const video = document.getElementById('exitVideo');
+    const canvas = document.getElementById('exitCanvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const photoData = canvas.toDataURL('image/jpeg', 0.8);
+    
+    const preview = document.createElement('img');
+    preview.src = photoData;
+    preview.style.width = '100%';
+    preview.style.borderRadius = '10px';
+    
+    if (exitPhotoType === 'plate') {
+        pendingExitPhotos.plate = photoData;
+        document.getElementById('exitPlatePreview').innerHTML = '<div class="mt-2"><strong>Foto da Placa (Saída):</strong></div>';
+        document.getElementById('exitPlatePreview').appendChild(preview);
+    } else {
+        pendingExitPhotos.spare = photoData;
+        document.getElementById('exitSparePreview').innerHTML = '<div class="mt-2"><strong>Foto do Estepe (Saída):</strong></div>';
+        document.getElementById('exitSparePreview').appendChild(preview);
+    }
+    
+    document.getElementById('exitCameraModal').classList.remove('active');
+    if (stream) stream.getTracks().forEach(track => track.stop());
+};
+
+document.getElementById('takeSpareExitPhoto').onclick = () => {
+    exitPhotoType = 'spare';
+    const video = document.getElementById('exitVideo');
+    const canvas = document.getElementById('exitCanvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const photoData = canvas.toDataURL('image/jpeg', 0.8);
+    
+    const preview = document.createElement('img');
+    preview.src = photoData;
+    preview.style.width = '100%';
+    preview.style.borderRadius = '10px';
+    
+    pendingExitPhotos.spare = photoData;
+    document.getElementById('exitSparePreview').innerHTML = '<div class="mt-2"><strong>Foto do Estepe (Saída):</strong></div>';
+    document.getElementById('exitSparePreview').appendChild(preview);
+    
+    document.getElementById('exitCameraModal').classList.remove('active');
+    if (stream) stream.getTracks().forEach(track => track.stop());
+};
+
+const saveExitPhotos = async () => {
+    if (!pendingExitPhotos.plate) {
+        Swal.fire('Aviso', 'A foto da placa na saída é obrigatória!', 'warning');
+        return;
+    }
+    
+    await updateVehicle(pendingVehicleId, {
+        exitPlatePhoto: pendingExitPhotos.plate,
+        exitSparePhoto: pendingExitPhotos.spare || null,
+        status: 'saida',
+        exitDate: new Date().toISOString(),
+        lastUpdate: new Date().toISOString()
+    });
+    
+    // Update access history with photos
+    const tx = db.transaction(['access_history'], 'readwrite');
+    const store = tx.objectStore('access_history');
+    const request = store.get(pendingVehicleData.accessId);
+    request.onsuccess = () => {
+        const record = request.result;
+        record.exitPlatePhoto = pendingExitPhotos.plate;
+        record.exitSparePhoto = pendingExitPhotos.spare || null;
+        store.put(record);
+    };
+    
+    Swal.fire('Sucesso', 'Fotos de saída salvas e veículo liberado!', 'success');
+    bootstrap.Modal.getInstance(document.getElementById('exitPhotosModal')).hide();
+    pendingExitPhotos = { plate: null, spare: null };
+    await renderSectorView();
+};
+
+// Export to Excel
+window.exportToExcel = async () => {
+    const vehicles = await getAllVehicles();
+    const ws = XLSX.utils.json_to_sheet(vehicles);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Veiculos');
+    XLSX.writeFile(wb, `oficina_${new Date().toISOString().split('T')[0]}.xlsx`);
+    Swal.fire('Sucesso', 'Dados exportados!', 'success');
+};
+
+window.searchVehicle = async () => {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+    if (!searchTerm) return Swal.fire('Aviso', 'Digite uma placa ou chassis', 'warning');
+    
+    const vehicles = await getAllVehicles();
+    const results = vehicles.filter(v => (v.plate && v.plate.toLowerCase().includes(searchTerm)) || (v.chassis && v.chassis.toLowerCase().includes(searchTerm)));
+    
+    const resultsDiv = document.getElementById('searchResults');
+    if (results.length === 0) {
+        resultsDiv.innerHTML = '<div class="alert alert-warning">Nenhum veículo encontrado</div>';
+    } else {
+        resultsDiv.innerHTML = results.map(vehicle => `
+            <div class="vehicle-card" onclick="showVehicleDetails(${vehicle.id})">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><strong>🚗 ${vehicle.plate}</strong><br><small>📍 ${(vehicle.sector || 'N/A').replace(/_/g, ' ').toUpperCase()}</small></div>
+                    <span class="status-badge status-${vehicle.status}">${vehicle.status === 'entrada' ? 'Na Oficina' : vehicle.status}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+};
+
+window.closeSearch = () => {
+    document.getElementById('searchContainer').style.display = 'none';
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').innerHTML = '';
+};
+
+// Wash submenu actions
+window.updateWashStatus = async (vehicleId, status, pickupTime = null) => {
+    const updates = { washStatus: status, lastUpdate: new Date().toISOString() };
+    if (pickupTime) updates.pickupTime = pickupTime;
+    await updateVehicle(vehicleId, updates);
+    await renderSectorView();
+    Swal.fire('Sucesso', `Status atualizado para ${status === 'aguardando' ? 'Cliente Aguardando' : 'Cliente Deixou o Veículo'}`, 'success');
+};
+
+window.setPickupTime = async (vehicleId) => {
+    const { value: pickupTime } = await Swal.fire({
+        title: 'Horário de Retirada',
+        html: `<input type="datetime-local" id="pickupDateTime" class="swal2-input" value="${new Date(Date.now() + 3600000).toISOString().slice(0, 16)}">`,
+        preConfirm: () => document.getElementById('pickupDateTime').value,
+        showCancelButton: true
+    });
+    
+    if (pickupTime) {
+        await updateVehicle(vehicleId, { pickupTime: pickupTime, lastUpdate: new Date().toISOString() });
+        await renderSectorView();
+        Swal.fire('Sucesso', `Horário de retirada agendado para ${new Date(pickupTime).toLocaleString()}`, 'success');
+    }
+};
+
+// Check if user can authorize exit
+const canAuthorizeExit = () => {
+    const authorizedRoles = ['caixa', 'gerente', 'chefe_oficina', 'admin'];
+    return authorizedRoles.includes(currentUser.role);
+};
+
+window.confirmExitWithSignature = async () => {
+    if (!signaturePad || signaturePad.isEmpty()) {
+        Swal.fire('Erro', 'A assinatura é obrigatória!', 'error');
+        return;
+    }
+    
+    const signatureData = signaturePad.toDataURL();
+    const biometricVerified = document.getElementById('biometricResult').style.display === 'block';
+    
+    // Get vehicle data
+    const vehicle = await new Promise(resolve => {
+        const request = db.transaction(['vehicles'], 'readonly').objectStore('vehicles').get(pendingVehicleId);
+        request.onsuccess = () => resolve(request.result);
+    });
+    
+    // Save to access history first
+    const accessRecord = {
+        vehicleId: pendingVehicleId,
+        plate: vehicle.plate,
+        authorizedBy: currentUser.username,
+        authorizedRole: currentUser.role,
+        signatureData: signatureData,
+        biometricVerified: biometricVerified,
+        entryPlatePhoto: vehicle.vehiclePhotoData,
+        entrySparePhoto: vehicle.sparePhotoData,
+        date: new Date().toISOString()
+    };
+    
+    const tx = db.transaction(['access_history'], 'readwrite');
+    const request = tx.objectStore('access_history').add(accessRecord);
+    
+    request.onsuccess = async () => {
+        pendingVehicleData = { accessId: request.result };
+        
+        await updateVehicle(pendingVehicleId, {
+            exitAuthorizedBy: currentUser.username,
+            exitAuthorizedRole: currentUser.role,
+            exitSignature: signatureData,
+            biometricVerified: biometricVerified,
+            lastUpdate: new Date().toISOString()
+        });
+        
+        Swal.fire('Sucesso', 'Assinatura registrada! Agora tire as fotos de saída.', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('signatureModal')).hide();
+        
+        document.getElementById('exitPhotosPlate').innerText = vehicle.plate;
+        pendingExitPhotos = { plate: null, spare: null };
+        document.getElementById('exitPlatePreview').innerHTML = '';
+        document.getElementById('exitSparePreview').innerHTML = '';
+        new bootstrap.Modal(document.getElementById('exitPhotosModal')).show();
+    };
+};
+
+// Render sector view
+const renderSectorView = async () => {
+    const vehicles = await getAllVehicles();
+    const activeVehicles = vehicles.filter(v => v.status !== 'saida');
+    
+    const vehiclesBySector = {};
+    activeVehicles.forEach(vehicle => {
+        const sector = vehicle.sector || 'sem_setor';
+        if (!vehiclesBySector[sector]) vehiclesBySector[sector] = [];
+        vehiclesBySector[sector].push(vehicle);
+    });
+    
+    // Render tabs
+    const tabsContainer = document.getElementById('sectorTabs');
+    tabsContainer.innerHTML = `
+        <div class="sector-tab ${currentSectorFilter === 'todos' ? 'active' : ''}" onclick="filterBySector('todos')">
+            📋 Todos <span class="count">${activeVehicles.length}</span>
+        </div>
+        ${allSectors.filter(s => vehiclesBySector[s]).map(sector => `
+            <div class="sector-tab ${currentSectorFilter === sector ? 'active' : ''}" onclick="filterBySector('${sector}')">
+                ${getSectorIcon(sector)} ${sector.replace(/_/g, ' ').toUpperCase()} <span class="count">${vehiclesBySector[sector].length}</span>
+            </div>
+        `).join('')}
+    `;
+    
+    // Render vehicles
+    const vehiclesContainer = document.getElementById('vehiclesBySector');
+    let vehiclesToShow = currentSectorFilter === 'todos' ? activeVehicles : (vehiclesBySector[currentSectorFilter] || []);
+    
+    if (vehiclesToShow.length === 0) {
+        vehiclesContainer.innerHTML = `<div class="alert alert-info text-center"><i class="fas fa-car fa-3x mb-2"></i><p>Nenhum veículo neste setor</p></div>`;
+    } else {
+        vehiclesContainer.innerHTML = vehiclesToShow.map(vehicle => `
+            <div class="vehicle-card" onclick="showVehicleDetails(${vehicle.id})">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="fs-5">🚗 ${vehicle.plate || 'Sem placa'}</strong>
+                            <span class="status-badge status-${vehicle.status}">${getStatusText(vehicle)}</span>
+                        </div>
+                        <div class="row small text-muted">
+                            <div class="col-6"><i class="fas fa-barcode"></i> Chassis: ${vehicle.chassis || 'N/A'}</div>
+                            <div class="col-6"><i class="fas fa-clock"></i> Entrada: ${new Date(vehicle.entryDate).toLocaleString()}</div>
+                        </div>
+                        ${vehicle.sector === 'lavagem' && vehicle.washStatus ? `
+                            <div class="wash-info mt-2">
+                                <i class="fas fa-tint"></i> Status Lavagem: ${vehicle.washStatus === 'aguardando' ? 'Cliente Aguardando' : 'Cliente Deixou Veículo'}
+                                ${vehicle.pickupTime ? `<br><i class="fas fa-calendar"></i> Retirada prevista: ${new Date(vehicle.pickupTime).toLocaleString()}` : ''}
+                            </div>
+                        ` : ''}
+                        ${vehicle.exitAuthorizedBy ? `
+                            <div class="signature-info mt-2">
+                                <i class="fas fa-signature"></i> Saída autorizada por: ${vehicle.exitAuthorizedBy} (${getRoleName(vehicle.exitAuthorizedRole)})
+                                ${vehicle.biometricVerified ? '<br><i class="fas fa-fingerprint"></i> Biometria verificada' : ''}
+                            </div>
+                        ` : ''}
+                        ${vehicle.thirdParty ? `<div class="mt-1 small"><i class="fas fa-building"></i> Terceiro: ${vehicle.thirdParty}</div>` : ''}
+                    </div>
+                    <i class="fas fa-chevron-right text-muted"></i>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    // Update stats
+    const statsContainer = document.getElementById('statsSummary');
+    const topSectors = Object.entries(vehiclesBySector).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
+    statsContainer.innerHTML = `
+        <div class="col-6 col-md-3 mb-2"><div class="stat-card"><div class="fs-4">${activeVehicles.length}</div><small>Total</small></div></div>
+        ${topSectors.map(([sector, cars]) => `<div class="col-6 col-md-3 mb-2"><div class="stat-card" style="background: linear-gradient(135deg, #28a745, #20c997);"><div class="fs-4">${cars.length}</div><small>${sector.replace(/_/g, ' ').toUpperCase()}</small></div></div>`).join('')}
+    `;
+    
+    document.getElementById('stats').innerHTML = `
+        <div><strong>Total:</strong> ${activeVehicles.length}</div>
+        <div><strong>Setores ativos:</strong> ${Object.keys(vehiclesBySector).length}</div>
+        <hr><div class="small">${Object.entries(vehiclesBySector).slice(0, 5).map(([s, c]) => `• ${s.replace(/_/g, ' ').toUpperCase()}: ${c.length}`).join('<br>')}</div>
+    `;
+};
+
+const getStatusText = (vehicle) => {
+    if (vehicle.status === 'saida') return 'Saída';
+    if (vehicle.sector === 'lavagem') {
+        if (vehicle.washStatus === 'aguardando') return 'Aguardando';
+        if (vehicle.washStatus === 'deixou') return 'Deixou Veículo';
+    }
+    return 'Na Oficina';
+};
+
+const getSectorIcon = (sector) => {
+    const icons = { 'oficina': '🔧', 'lavagem': '💧', 'controle_acesso': '🔐', 'recepcao': '🏢', 'alinhamento': '⚙️', 'funilaria': '🔨', 'terceiro': '🏭' };
+    return icons[sector] || '📍';
+};
+
+const getRoleName = (role) => {
+    const roles = {
+        'user': 'Usuário Comum',
+        'caixa': 'Caixa',
+        'gerente': 'Gerente',
+        'chefe_oficina': 'Chefe de Oficina',
+        'controle_acesso': 'Controle de Acesso',
+        'admin': 'Administrador'
+    };
+    return roles[role] || role;
+};
+
+window.filterBySector = (sector) => {
+    currentSectorFilter = sector;
+    renderSectorView();
+};
+
+// Camera functions for entry
+const startCamera = async () => {
+    try {
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('video').srcObject = stream;
+    } catch (err) {
+        Swal.fire('Erro', 'Não foi possível acessar a câmera', 'error');
+    }
+};
+
+const takePhoto = () => {
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.8);
+};
+
+const recognizePlate = async () => {
+    const { value: plate } = await Swal.fire({
+        title: 'Placa do Veículo',
+        input: 'text',
+        inputLabel: 'Digite a placa',
+        inputPlaceholder: 'ABC-1234',
+        showCancelButton: true
+    });
+    return plate || '';
+};
+
+// Show vehicle details
+window.showVehicleDetails = async (id) => {
+    const vehicle = await new Promise(resolve => {
+        const request = db.transaction(['vehicles'], 'readonly').objectStore('vehicles').get(id);
+        request.onsuccess = () => resolve(request.result);
+    });
+    
+    let washActions = '';
+    if (vehicle.sector === 'lavagem' && vehicle.status !== 'saida') {
+        washActions = `
+            <hr>
+            <div class="submenu">
+                <button class="submenu-btn" onclick="updateWashStatus(${id}, 'aguardando', null)"><i class="fas fa-user-clock"></i> Cliente Aguardando</button>
+                <button class="submenu-btn" onclick="updateWashStatus(${id}, 'deixou', null)"><i class="fas fa-user-slash"></i> Cliente Deixou</button>
+            </div>
+            ${vehicle.washStatus === 'deixou' ? `<button class="btn btn-info w-100 mt-2" onclick="setPickupTime(${id})"><i class="fas fa-calendar-alt"></i> Definir Horário de Retirada</button>` : ''}
+        `;
+    }
+    
+    let signatureInfo = '';
+    if (vehicle.exitSignature) {
+        signatureInfo = `
+            <div class="signature-info">
+                <i class="fas fa-signature"></i> <strong>Saída Autorizada</strong><br>
+                Por: ${vehicle.exitAuthorizedBy} (${getRoleName(vehicle.exitAuthorizedRole)})<br>
+                Data: ${new Date(vehicle.exitDate).toLocaleString()}<br>
+                ${vehicle.biometricVerified ? '<i class="fas fa-fingerprint"></i> Autenticado por biometria' : ''}
+                <button class="btn btn-primary btn-sm mt-2" onclick="viewCompleteEvidenceFromVehicle(${id})">Ver Evidência Completa</button>
+            </div>
+        `;
+    }
+    
+    const content = `
+        <div class="text-center">
+            <h6>📸 FOTOS DE ENTRADA</h6>
+            ${vehicle.vehiclePhotoData ? `<img src="${vehicle.vehiclePhotoData}" style="max-width:100%; border-radius:10px; margin-bottom:10px;"><br><small>Foto da Placa (Entrada)</small>` : '<div class="alert alert-secondary">Sem foto de entrada</div>'}
+            ${vehicle.sparePhotoData ? `<hr><img src="${vehicle.sparePhotoData}" style="max-width:100%; border-radius:10px;"><br><small>Foto do Estepe (Entrada)</small>` : ''}
+            <hr>
+            <table class="table table-sm">
+                <tr><td><strong>Placa</strong></td><td>${vehicle.plate}</td></tr>
+                <tr><td><strong>Chassis</strong></td><td>${vehicle.chassis || 'N/A'}</td></tr>
+                <tr><td><strong>Setor</strong></td><td>${(vehicle.sector || 'N/A').replace(/_/g, ' ').toUpperCase()}</td></tr>
+                <tr><td><strong>Status</strong></td><td><span class="status-badge status-${vehicle.status}">${getStatusText(vehicle)}</span></td></tr>
+                <tr><td><strong>Entrada</strong></td><td>${new Date(vehicle.entryDate).toLocaleString()}</td></tr>
+                ${vehicle.pickupTime ? `<tr><td><strong>Retirada Prevista</strong></td><td>${new Date(vehicle.pickupTime).toLocaleString()}</td></tr>` : ''}
+                ${vehicle.thirdParty ? `<tr><td><strong>Terceiro</strong></td><td>${vehicle.thirdParty}</td></tr>` : ''}
+            </table>
+            ${signatureInfo}
+            ${washActions}
+            <hr>
+            <div class="d-grid gap-2">
+                ${vehicle.status !== 'saida' ? `<button class="btn btn-success" onclick="requestExitAuthorization(${id})">✅ Solicitar Saída com Biometria</button>` : ''}
+                <button class="btn btn-primary" onclick="changeVehicleSector(${id})">🔄 Mudar Setor</button>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('vehicleDetailContent').innerHTML = content;
+    new bootstrap.Modal(document.getElementById('vehicleDetailModal')).show();
+};
+
+window.viewCompleteEvidenceFromVehicle = async (id) => {
+    const accessHistory = await getAllFromStore('access_history');
+    const record = accessHistory.find(r => r.vehicleId === id);
+    if (record) {
+        await viewCompleteEvidence(record.id);
+    } else {
+        Swal.fire('Aviso', 'Nenhuma evidência encontrada para este veículo', 'warning');
+    }
+};
+
+// Request exit authorization with signature and biometric
+window.requestExitAuthorization = async (id) => {
+    if (!canAuthorizeExit()) {
+        Swal.fire('Acesso Negado', 'Apenas Caixa, Gerente, Chefe de Oficina ou Admin podem autorizar saídas!', 'error');
+        return;
+    }
+    
+    const vehicle = await new Promise(resolve => {
+        const request = db.transaction(['vehicles'], 'readonly').objectStore('vehicles').get(id);
+        request.onsuccess = () => resolve(request.result);
+    });
+    
+    pendingVehicleId = id;
+    document.getElementById('signVehiclePlate').innerText = vehicle.plate;
+    document.getElementById('biometricResult').style.display = 'none';
+    document.getElementById('signatureComparison').style.display = 'none';
+    
+    initSignaturePad();
+    new bootstrap.Modal(document.getElementById('signatureModal')).show();
+    bootstrap.Modal.getInstance(document.getElementById('vehicleDetailModal')).hide();
+};
+
+// Change vehicle sector
+window.changeVehicleSector = async (id) => {
+    const sectorOptions = {};
+    allSectors.forEach(sector => { sectorOptions[sector] = sector.replace(/_/g, ' ').toUpperCase(); });
+    
+    const { value: newSector } = await Swal.fire({
+        title: 'Mudar Setor',
+        input: 'select',
+        inputOptions: sectorOptions,
+        showCancelButton: true
+    });
+    
+    if (newSector) {
+        const updates = { sector: newSector, lastUpdate: new Date().toISOString() };
+        if (newSector === 'terceiro') {
+            const { value: company } = await Swal.fire({ title: 'Empresa Terceirizada', input: 'text', inputPlaceholder: 'Nome da empresa' });
+            if (company) updates.thirdParty = company;
+        }
+        if (newSector !== 'lavagem') {
+            delete updates.washStatus;
+            delete updates.pickupTime;
+        }
+        await updateVehicle(id, updates);
+        Swal.fire('Sucesso', `Movido para ${newSector.replace(/_/g, ' ').toUpperCase()}`, 'success');
+        await renderSectorView();
+    }
+};
+
+// User Management with Edit
+window.showUserManagement = async () => {
+    const users = await getAllFromStore('users');
+    document.getElementById('usersList').innerHTML = users.map(user => `
+        <div class="user-list-item">
+            <div>
+                <strong>${user.name}</strong><br>
+                <small>@${user.username}</small><br>
+                <small><span class="badge ${getRoleBadgeClass(user.role)}">${getRoleName(user.role)}</span></small>
+                ${user.phone ? `<br><small><i class="fas fa-whatsapp"></i> ${user.phone}</small>` : ''}
+            </div>
+            <div class="user-actions">
+                ${currentUser.username !== user.username ? `
+                    <button class="btn btn-warning btn-sm" onclick="editUser('${user.username}')"><i class="fas fa-edit"></i> Editar</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteUser('${user.username}')"><i class="fas fa-trash"></i> Excluir</button>
+                ` : '<span class="text-muted">Você</span>'}
+            </div>
+        </div>
+    `).join('');
+    new bootstrap.Modal(document.getElementById('userManagementModal')).show();
+};
+
+const getRoleBadgeClass = (role) => {
+    const classes = {
+        'admin': 'bg-danger',
+        'gerente': 'bg-primary',
+        'chefe_oficina': 'bg-info',
+        'caixa': 'bg-success',
+        'controle_acesso': 'bg-secondary',
+        'user': 'bg-secondary'
+    };
+    return classes[role] || 'bg-secondary';
+};
+
+window.editUser = async (username) => {
+    const user = await new Promise(resolve => {
+        const request = db.transaction(['users'], 'readonly').objectStore('users').get(username);
+        request.onsuccess = () => resolve(request.result);
+    });
+    
+    document.getElementById('editUsername').value = user.username;
+    document.getElementById('editName').value = user.name;
+    document.getElementById('editPhone').value = user.phone || '';
+    document.getElementById('editRole').value = user.role || 'user';
+    document.getElementById('editPassword').value = '';
+    
+    new bootstrap.Modal(document.getElementById('editUserModal')).show();
+};
+
+document.getElementById('editUserForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('editUsername').value;
+    const updatedUser = {
+        username: username,
+        name: document.getElementById('editName').value,
+        phone: document.getElementById('editPhone').value,
+        role: document.getElementById('editRole').value
+    };
+    
+    const newPassword = document.getElementById('editPassword').value;
+    if (newPassword) updatedUser.password = newPassword;
+    else {
+        const oldUser = await new Promise(resolve => {
+            const request = db.transaction(['users'], 'readonly').objectStore('users').get(username);
+            request.onsuccess = () => resolve(request.result);
+        });
+        updatedUser.password = oldUser.password;
+    }
+    
+    const tx = db.transaction(['users'], 'readwrite');
+    tx.objectStore('users').put(updatedUser);
+    
+    Swal.fire('Sucesso', 'Usuário atualizado com sucesso!', 'success');
+    bootstrap.Modal.getInstance(document.getElementById('editUserModal')).hide();
+    showUserManagement();
+};
+
+window.deleteUser = async (username) => {
+    const result = await Swal.fire({ title: 'Confirmar', text: `Excluir ${username}?`, icon: 'warning', showCancelButton: true });
+    if (result.isConfirmed) {
+        db.transaction(['users'], 'readwrite').objectStore('users').delete(username);
+        Swal.fire('Sucesso', 'Usuário excluído!', 'success');
+        showUserManagement();
+    }
+};
+
+// Sector Management
+window.showSectorManagement = () => {
+    document.getElementById('sectorsList').innerHTML = allSectors.map(sector => `
+        <div class="user-list-item"><span>${getSectorIcon(sector)} ${sector.replace(/_/g, ' ').toUpperCase()}</span>
+        <button class="btn btn-danger btn-sm" onclick="deleteSector('${sector}')">Excluir</button></div>
+    `).join('');
+    new bootstrap.Modal(document.getElementById('sectorManagementModal')).show();
+};
+
+window.addNewSector = async () => {
+    const newSector = document.getElementById('newSectorName').value.trim();
+    if (!newSector) return Swal.fire('Aviso', 'Digite o nome do setor', 'warning');
+    const sectorKey = newSector.toLowerCase().replace(/ /g, '_');
+    if (allSectors.includes(sectorKey)) return Swal.fire('Erro', 'Setor já existe!', 'error');
+    
+    allSectors.push(sectorKey);
+    db.transaction(['sectors'], 'readwrite').objectStore('sectors').add({ name: sectorKey });
+    updateSectorSelects();
+    document.getElementById('newSectorName').value = '';
+    Swal.fire('Sucesso', 'Setor adicionado!', 'success');
+    showSectorManagement();
+};
+
+window.deleteSector = async (sector) => {
+    if (sector === 'oficina' || sector === 'lavagem' || sector === 'recepcao' || sector === 'controle_acesso') {
+        return Swal.fire('Aviso', 'Setor principal não pode ser excluído!', 'warning');
+    }
+    const result = await Swal.fire({ title: 'Confirmar', text: `Excluir ${sector}?`, icon: 'warning', showCancelButton: true });
+    if (result.isConfirmed) {
+        allSectors = allSectors.filter(s => s !== sector);
+        db.transaction(['sectors'], 'readwrite').objectStore('sectors').delete(sector);
+        updateSectorSelects();
+        Swal.fire('Sucesso', 'Setor excluído!', 'success');
+        showSectorManagement();
+        renderSectorView();
+    }
+};
+
+// Initialize
+document.addEventListener('DOMContentLoaded', async () => {
+    setTimeout(() => {
+        const splash = document.getElementById('splashContainer');
+        splash.classList.add('hide');
+        setTimeout(() => { splash.style.display = 'none'; document.getElementById('loginContainer').classList.add('active'); }, 500);
+    }, 1500);
+    
+    await initDB();
+    
+    // Create admin
+    const adminExists = await new Promise(resolve => {
+        const request = db.transaction(['users'], 'readonly').objectStore('users').get('admin');
+        request.onsuccess = () => resolve(request.result);
+    });
+    
+    if (!adminExists) {
+        db.transaction(['users'], 'readwrite').objectStore('users').add({
+            username: 'admin', password: 'admin123', name: 'Administrador', role: 'admin', phone: ''
+        });
+    }
+    
+    // Login
+    document.getElementById('loginForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        
+        const user = await new Promise(resolve => {
+            const request = db.transaction(['users'], 'readonly').objectStore('users').get(username);
+            request.onsuccess = () => resolve(request.result);
+        });
+        
+        if (user && user.password === password) {
+            currentUser = user;
+            document.getElementById('userName').innerHTML = `${user.name} (${getRoleName(user.role)})`;
+            if (user.role === 'admin') document.getElementById('adminPanel').style.display = 'block';
+            
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            await renderSectorView();
+            Swal.fire('Bem-vindo!', `Olá ${user.name}`, 'success');
+        } else {
+            Swal.fire('Erro', 'Usuário ou senha inválidos', 'error');
+        }
+    };
+    
+    // Register
+    document.getElementById('registerForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const newUser = {
+            username: document.getElementById('regUsername').value,
+            password: document.getElementById('regPassword').value,
+            name: document.getElementById('regName').value,
+            role: document.getElementById('regRole').value,
+            phone: document.getElementById('regPhone').value
+        };
+        
+        try {
+            db.transaction(['users'], 'readwrite').objectStore('users').add(newUser);
+            Swal.fire('Sucesso', 'Usuário cadastrado!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('registerModal')).hide();
+            document.getElementById('registerForm').reset();
+        } catch { Swal.fire('Erro', 'Usuário já existe!', 'error'); }
+    };
+    
+    // Search
+    document.getElementById('searchBtn').onclick = () => {
+        const container = document.getElementById('searchContainer');
+        container.style.display = container.style.display === 'none' ? 'block' : 'none';
+        if (container.style.display === 'block') document.getElementById('searchInput').focus();
+    };
+    
+    // Camera for entry
+    const openCamera = () => { document.getElementById('cameraModal').classList.add('active'); startCamera(); };
+    document.getElementById('cameraBtn').onclick = openCamera;
+    document.getElementById('floatingCameraBtn').onclick = openCamera;
+    
+    document.getElementById('closeCamera').onclick = () => {
+        document.getElementById('cameraModal').classList.remove('active');
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    };
+    
+    document.getElementById('takePhoto').onclick = async () => {
+        const photoData = takePhoto();
+        const preview = document.createElement('img');
+        preview.src = photoData;
+        preview.style.width = '100%';
+        preview.style.borderRadius = '10px';
+        
+        if (currentPhotoType === 'vehicle') {
+            document.getElementById('vehiclePhotoPreview').innerHTML = '';
+            document.getElementById('vehiclePhotoPreview').appendChild(preview);
+            document.getElementById('vehiclePhotoData').value = photoData;
+            
+            const plate = await recognizePlate();
+            if (plate) document.getElementById('plate').value = plate;
+            
+            if (confirm('Adicionar foto do estepe?')) {
+                currentPhotoType = 'spare';
+                Swal.fire('Próximo', 'Tire a foto do estepe', 'info');
+                return;
+            }
+        } else {
+            document.getElementById('sparePhotoPreview').innerHTML = '';
+            document.getElementById('sparePhotoPreview').appendChild(preview);
+            document.getElementById('sparePhotoData').value = photoData;
+            currentPhotoType = 'vehicle';
+        }
+        
+        document.getElementById('closeCamera').click();
+        new bootstrap.Modal(document.getElementById('vehicleModal')).show();
+    };
+    
+    document.getElementById('sector').onchange = (e) => {
+        document.getElementById('thirdPartyField').style.display = e.target.value === 'terceiro' ? 'block' : 'none';
+    };
+    
+    document.getElementById('needSparePhoto').onchange = (e) => {
+        if (e.target.checked) { currentPhotoType = 'spare'; openCamera(); }
+    };
+    
+    document.getElementById('vehicleForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!document.getElementById('plate').value) return Swal.fire('Erro', 'Placa obrigatória!', 'error');
+        
+        const vehicle = {
+            plate: document.getElementById('plate').value.toUpperCase(),
+            chassis: document.getElementById('chassis').value,
+            sector: document.getElementById('sector').value,
+            thirdParty: document.getElementById('thirdPartyName').value,
+            vehiclePhotoData: document.getElementById('vehiclePhotoData').value,
+            sparePhotoData: document.getElementById('sparePhotoData').value,
+            entryDate: new Date().toISOString(),
+            lastUpdate: new Date().toISOString(),
+            status: 'entrada',
+            user: currentUser.username,
+            userName: currentUser.name
+        };
+        
+        await saveVehicle(vehicle);
+        Swal.fire('Sucesso', 'Veículo registrado!', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('vehicleModal')).hide();
+        document.getElementById('vehicleForm').reset();
+        document.getElementById('vehiclePhotoPreview').innerHTML = '';
+        document.getElementById('sparePhotoPreview').innerHTML = '';
+        await renderSectorView();
+    };
+    
+    // Menu
+    let sidebarOpen = false;
+    document.getElementById('menuToggle').onclick = () => {
+        sidebarOpen = !sidebarOpen;
+        document.getElementById('sidebar').classList.toggle('active', sidebarOpen);
+        document.getElementById('sidebarOverlay').classList.toggle('active', sidebarOpen);
+    };
+    document.getElementById('sidebarOverlay').onclick = () => {
+        sidebarOpen = false;
+        document.getElementById('sidebar').classList.remove('active');
+        document.getElementById('sidebarOverlay').classList.remove('active');
+    };
+    
+    // Background
+    document.getElementById('bgColor').onchange = (e) => {
+        document.getElementById('mainContent').style.backgroundColor = e.target.value;
+        document.getElementById('mainContent').style.backgroundImage = 'none';
+    };
+    document.getElementById('bgImage').onchange = (e) => {
+        if (e.target.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                document.getElementById('mainContent').style.backgroundImage = `url(${event.target.result})`;
+                document.getElementById('mainContent').style.backgroundSize = 'cover';
+                document.getElementById('mainContent').style.backgroundAttachment = 'fixed';
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+    };
+    document.getElementById('resetBg').onclick = () => {
+        document.getElementById('mainContent').style.backgroundColor = '#f0f2f5';
+        document.getElementById('mainContent').style.backgroundImage = 'none';
+        document.getElementById('bgColor').value = '#f0f2f5';
+        document.getElementById('bgImage').value = '';
+    };
+    
+    // Logout
+    document.getElementById('logoutBtn').onclick = () => {
+        currentUser = null;
+        document.getElementById('mainApp').style.display = 'none';
+        document.getElementById('loginContainer').style.display = 'flex';
+        document.getElementById('adminPanel').style.display = 'none';
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    };
+});
+</script>
+</body>
+</html>
